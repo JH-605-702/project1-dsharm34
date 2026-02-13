@@ -45,59 +45,70 @@ public class SQLGenericServlet extends GenericServlet
 
 	public void init()
 	{
-		Duration duration = Duration.ofSeconds(Long.MAX_VALUE, 999_999_999);
-		KafkaProducer<String, String> producer = new KafkaProducer<String, String>(SQLKafkaProperties.getProperties());
-		KafkaConsumer<String, String> consumer = new KafkaConsumer<String, String>(SQLKafkaProperties.getProperties());
-		System.out.print("test3");
+		Duration duration = Duration.ofMillis(Long.MAX_VALUE);
+
+		//System.out.print("test3");
 		String query = "INSERT INTO Employees (firstName, lastName, employeeID, phone, employeeAddress, date)"
 				+ "VALUES ( ?, ?, ?, ?, ?, ?)";
-		consumer.subscribe(Collections.singletonList("sql_onboarding"));
+
 		while (true)
 		{
-			ConsumerRecords<String, String> records = consumer.poll(duration);
-			for (ConsumerRecord<String, String> record : records) 
+			//KafkaProducer<String, String> producer = new KafkaProducer<String, String>(SQLKafkaProperties.getProperties());
+			//KafkaConsumer<String, String> consumer = new KafkaConsumer<String, String>(SQLKafkaProperties.getProperties());
+			
+			try(KafkaProducer<String, String> producer = new KafkaProducer<String, String>(SQLKafkaProperties.getProducerProperties());
+					KafkaConsumer<String, String> consumer = new KafkaConsumer<String, String>(SQLKafkaProperties.getConsumerProperties());)
 			{
+				consumer.subscribe(Collections.singletonList("sql_onboarding"));
+				ConsumerRecords<String, String> records = consumer.poll(duration);
 				
-				JSONObject json = new JSONObject(record.value());
-				try(Connection connection = DriverManager.getConnection(url + db + options, user, pass);
-						PreparedStatement statement = connection.prepareStatement(query))
+				for (ConsumerRecord<String, String> record : records) 
 				{
-					statement.setString(1, json.getString("firstName"));
-					statement.setString(2, json.getString("lastName") );
-					statement.setString(3, json.getString("employeeID"));
-					statement.setString(4, json.getString("phone") );
-					statement.setString(5, json.getString("employeeAddress"));
-					statement.setString(6, json.getString("date") );
-							
-							
-					ResultSet results = statement.executeQuery();
-					if(results.getWarnings()!= null)
+					
+					JSONObject json = new JSONObject(record.value());
+					try(Connection connection = DriverManager.getConnection(url + db + options, user, pass);
+							PreparedStatement statement = connection.prepareStatement(query))
 					{
-						/**
-						 * Rest of command works fine, so we know error must be from the date
-						 */
-						ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Employee Added to Database");
+						statement.setString(1, json.getString("firstName"));
+						statement.setString(2, json.getString("lastName") );
+						statement.setString(3, json.getString("employeeID"));
+						statement.setString(4, json.getString("phone") );
+						statement.setString(5, json.getString("employeeAddress"));
+						statement.setString(6, json.getString("date") );
+								
+								
+						ResultSet results = statement.executeQuery();
+						if(results.getWarnings()!= null)
+						{
+							/**
+							 * Rest of command works fine, so we know error must be from the date
+							 */
+							ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Employee Added to Database");
+							producer.send(produceRecord);
+							producer.flush();
+						}
+						else
+						{
+							ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error: " + results.getWarnings().toString());
+							producer.send(produceRecord);
+							producer.flush();
+						}
+	
+						results.close();
+					}
+					catch(SQLException e)
+					{
+						ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error during processing: " + e);
 						producer.send(produceRecord);
 						producer.flush();
+	
+						//Do stuff here
 					}
-					else
-					{
-						ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error: " + results.getWarnings().toString());
-						producer.send(produceRecord);
-						producer.flush();
-					}
-
-					results.close();
 				}
-				catch(SQLException e)
-				{
-					ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error during processing: " + e);
-					producer.send(produceRecord);
-					producer.flush();
-
-					System.out.print("cum");
-					//Do stuff here
-				}
+			}
+			catch(Exception e)
+			{
+				//want to just swallow exception and redo
 			}
 		}
 	}

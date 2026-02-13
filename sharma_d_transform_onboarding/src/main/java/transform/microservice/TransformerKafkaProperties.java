@@ -10,27 +10,41 @@ import org.apache.kafka.*;
 
 public class TransformerKafkaProperties
 {
-	static Properties properties;
-	
-	static 
+	static Properties producerProperties;
+	static Properties consumerProperties;
+	static
 	{
-		 properties = new Properties();
-		 properties.setProperty("bootstrap.servers", "boot-unh.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9094,"
-			 		+ "boot-l15.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9094,"
-			 		+ "boot-dio.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9094");
+		
+		producerProperties = new Properties();
+		producerProperties.setProperty("bootstrap.servers", "boot-l15.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9092,"
+				+ "boot-unh.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9092,"
+				+ "boot-dio.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9092");
 
-		 properties.setProperty("key.serializer", StringSerializer.class.getName());
-		 properties.setProperty("value.serializer", StringSerializer.class.getName());
-		 properties.setProperty("key.deserializer",  StringDeserializer.class.getName());
-		 properties.setProperty("value.deserializer", StringDeserializer.class.getName());
+		producerProperties.setProperty("key.serializer", StringSerializer.class.getName());
+		producerProperties.setProperty("value.serializer", StringSerializer.class.getName());
+		producerProperties.setProperty("key.deserializer",  StringDeserializer.class.getName());
+		producerProperties.setProperty("value.deserializer", StringDeserializer.class.getName());
+		producerProperties.setProperty("group.id", "transformerproducergroupId");
+		
+		consumerProperties = new Properties();
+		consumerProperties.setProperty("bootstrap.servers", "boot-l15.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9092,"
+				+ "boot-unh.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9092,"
+				+ "boot-dio.microservicecluster.khyyw2.c2.kafka.us-east-2.amazonaws.com:9092");
+
+		consumerProperties.setProperty("key.deserializer",  StringDeserializer.class.getName());
+		consumerProperties.setProperty("value.deserializer", StringDeserializer.class.getName());
+		consumerProperties.setProperty("group.id", "transformerconsumergroupId");
 	}
 	 TransformerKafkaProperties()
 	{
-
 	}
 	
-	 static Properties getProperties()
+	 public static Properties getProducerProperties()
 	 {
-		 return properties;
+		 return producerProperties;
+	 }
+	 public static Properties getConsumerProperties()
+	 {
+		 return consumerProperties;
 	 }
 }

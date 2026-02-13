@@ -9,6 +9,8 @@ package html.microservice.rest;
 
 import java.text.DecimalFormat;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.concurrent.ExecutionException;
 
 import javax.ws.rs.Consumes;
 import javax.ws.rs.FormParam;
@@ -38,11 +40,11 @@ public class Endpoints
 	@Produces(MediaType.TEXT_HTML)
 	public String onboard(@FormParam("firstName") String firstName, @FormParam("date") String date, 
 			@FormParam("lastName") String lastName, @FormParam("employeeID") String employeeID, @FormParam("employeePhone") String employeePhone ,
-			@FormParam("employeeAddress") String employeeAddress) {
+			@FormParam("employeeAddress") String employeeAddress) throws InterruptedException, ExecutionException {
 		
 		//Put params into a string array for ease of conversion to JSON
-		String[] params = new String[] {firstName, lastName, employeeID, employeePhone, employeeAddress, date};
-		Duration duration = Duration.ofSeconds(Long.MAX_VALUE, 999_999_999);
+		//String[] params = new String[] {firstName, lastName, employeeID, employeePhone, employeeAddress, date};
+		//Duration duration = Duration.ofSeconds(Long.MAX_VALUE, 999_999_999);
 		/**
 		 * Is the return HTML output. Done like this to begin building process
 		 */
@@ -58,13 +60,16 @@ public class Endpoints
 		//returnHTMLString += "<p>" + jsonString + "</p>";
 		//System.out.println(jsonString);
 		
-		KafkaProducer<String, String> producer = new KafkaProducer<String, String>(KafkaProperties.getProperties());
-		ProducerRecord<String, String> record = new ProducerRecord<String, String>("html_onboarding", jsonString);
-		producer.send(record);
+		KafkaProducer<String, String> producer = new KafkaProducer<String, String>(KafkaProperties.getProducerProperties());
+		ProducerRecord<String, String> record = new ProducerRecord<String, String>("transform_onboarding", jsonString);
+		KafkaConsumer<String, String> consumer = new KafkaConsumer<String, String>(KafkaProperties.getConsumerProperties());
+		consumer.subscribe(Collections.singletonList("html_onboarding"));
+		RecordMetadata data = producer.send(record).get();
 		producer.flush();
+		//returnHTMLString += data.toString() + "</body>"
+				//+ "</html>";
 		
-		KafkaConsumer<String, String> consumer = new KafkaConsumer<String, String>(KafkaProperties.getProperties());
-		ConsumerRecords<String, String> records = consumer.poll(duration);
+		ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(Long.MAX_VALUE));
 		for (ConsumerRecord<String, String> recieveRecord : records) 
 		{
 			returnHTMLString += "<p>" + recieveRecord.value() + "</p>";
@@ -72,6 +77,7 @@ public class Endpoints
 		
 		returnHTMLString +="</body>"
 				+ "</html>";
+				
 		producer.close();
 		consumer.close();
 		
