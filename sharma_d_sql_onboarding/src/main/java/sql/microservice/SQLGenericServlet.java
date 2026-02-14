@@ -9,7 +9,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
 
 import javax.servlet.*;
 import javax.servlet.annotation.WebListener;
@@ -21,6 +24,7 @@ import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.json.JSONObject;
 
+import com.mysql.cj.jdbc.Driver;
 
 import sql.microservice.SQLKafkaProperties;
 
@@ -28,7 +32,7 @@ import sql.microservice.SQLKafkaProperties;
 public class SQLGenericServlet extends GenericServlet
 {
 
-	private final static String url = "database-1.c7wc4kg4kmec.us-east-2.rds.amazonaws.com:3306/";
+	private final static String url = "jdbc:mysql://database-1.c7wc4kg4kmec.us-east-2.rds.amazonaws.com:3306/";
 	private final static String driver = "com.mysql.cj.jdbc.Driver";
 	private final static String user = "admin";
 	private final static String pass = "password";
@@ -45,8 +49,17 @@ public class SQLGenericServlet extends GenericServlet
 
 	public void init()
 	{
-		Duration duration = Duration.ofMillis(Long.MAX_VALUE);
+		try
+		{	
+			Class.forName("com.mysql.cj.jdbc.Driver");
+		} 
+		catch (ClassNotFoundException e) 
+		{
 
+		driverError = "com.mysql.cj.jdbc.Driver Class not found." + e.toString();
+
+		}
+		Duration duration = Duration.ofMillis(Long.MAX_VALUE);
 		//System.out.print("test3");
 		String query = "INSERT INTO Employees (firstName, lastName, employeeID, phone, employeeAddress, date)"
 				+ "VALUES ( ?, ?, ?, ?, ?, ?)";
@@ -64,6 +77,9 @@ public class SQLGenericServlet extends GenericServlet
 				
 				for (ConsumerRecord<String, String> record : records) 
 				{
+					/*ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Employee Added to Database");
+					producer.send(produceRecord);
+					producer.flush();*/
 					
 					JSONObject json = new JSONObject(record.value());
 					try(Connection connection = DriverManager.getConnection(url + db + options, user, pass);
@@ -72,38 +88,39 @@ public class SQLGenericServlet extends GenericServlet
 						statement.setString(1, json.getString("firstName"));
 						statement.setString(2, json.getString("lastName") );
 						statement.setString(3, json.getString("employeeID"));
-						statement.setString(4, json.getString("phone") );
+						statement.setString(4, json.getString("employeePhone") );
 						statement.setString(5, json.getString("employeeAddress"));
 						statement.setString(6, json.getString("date") );
 								
 								
-						ResultSet results = statement.executeQuery();
-						if(results.getWarnings()!= null)
+						int results = statement.executeUpdate();
+						if(results != 0)
 						{
-							/**
-							 * Rest of command works fine, so we know error must be from the date
-							 */
+
 							ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Employee Added to Database");
 							producer.send(produceRecord);
 							producer.flush();
 						}
 						else
 						{
-							ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error: " + results.getWarnings().toString());
+							ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error: Did not write to database.");
 							producer.send(produceRecord);
 							producer.flush();
 						}
 	
-						results.close();
+		
 					}
-					catch(SQLException e)
+					catch(Exception e)
 					{
-						ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error during processing: " + e);
+						List<Enumeration<java.sql.Driver>> enumValues = Arrays.asList(DriverManager.getDrivers());
+						ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("html_onboarding", "Error during processing:" 
+								+ e.toString() +  enumValues.toString());
 						producer.send(produceRecord);
 						producer.flush();
 	
 						//Do stuff here
 					}
+					
 				}
 			}
 			catch(Exception e)

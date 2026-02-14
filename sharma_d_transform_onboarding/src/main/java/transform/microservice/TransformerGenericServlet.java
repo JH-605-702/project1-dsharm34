@@ -49,11 +49,18 @@ public class TransformerGenericServlet extends GenericServlet
 					ConsumerRecords<String, String> records = consumer.poll(duration);
 				    for (ConsumerRecord<String, String> record : records) 
 				    {
-						ProducerRecord<String, String> produce2Record = new ProducerRecord<String, String>("html_onboarding", "send");
+						/*ProducerRecord<String, String> produce2Record = new ProducerRecord<String, String>("html_onboarding", "recieved");
 						producer.send(produce2Record).get();
-						producer.flush();		
+						producer.flush();*/
 				    	
 				    	JSONObject json = new JSONObject(record.value());
+				    	
+				    	/*ProducerRecord<String, String> produce2Record = new ProducerRecord<String, String>("html_onboarding", json.toString());
+						producer.send(produce2Record).get();
+						producer.flush();*/
+						
+				    	
+				    	
 				    	if(((String) json.get("firstName")).isBlank())
 						{
 							errors.add("No first name entered");				
@@ -91,10 +98,12 @@ public class TransformerGenericServlet extends GenericServlet
 						}
 						else
 						{
-							ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("sql_onboardng", json.toString());
+							ProducerRecord<String, String> produceRecord = new ProducerRecord<String, String>("sql_onboarding", json.toString());
 							producer.send(produceRecord);
 							producer.flush();
 						}
+						
+						
 				    }
 				}
 			}
